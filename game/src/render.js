@@ -83,6 +83,26 @@ export function drawFishShape(ctx, sp, lenPx, wag, alpha) {
     ctx.fillStyle = '#fff';
     for (let i = 0; i < 4; i++) ctx.fillRect(L * (0.5 + i * 0.07), -Hh * 0.03, L * 0.02, Hh * 0.09);
   }
+  // Scale arcs down the flank (only where the fish is big enough to read).
+  if (L > 90) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.48, 0);
+    ctx.bezierCurveTo(-L * 0.2, -Hh * 0.62, L * 0.28, -Hh * 0.55, L * 0.52, -Hh * 0.08);
+    ctx.bezierCurveTo(L * 0.56, 0, L * 0.52, Hh * 0.1, L * 0.3, Hh * 0.42);
+    ctx.bezierCurveTo(-L * 0.05, Hh * 0.66, -L * 0.34, Hh * 0.4, -L * 0.48, 0);
+    ctx.closePath(); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+    ctx.lineWidth = Math.max(1, L * 0.008);
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 7; col++) {
+        const sx = -L * 0.36 + col * L * 0.115 + (row % 2) * L * 0.055;
+        const sy = -Hh * 0.34 + row * Hh * 0.23;
+        ctx.beginPath(); ctx.arc(sx, sy, L * 0.052, 0.15, Math.PI - 0.15); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   // Gill, pectoral fin, eye, mouth.
   ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = Math.max(1.2, L * 0.015);
   ctx.beginPath(); ctx.arc(L * 0.26, 0, Hh * 0.34, -1.2, 1.2); ctx.stroke();
@@ -532,13 +552,22 @@ export function drawScene(ctx, state) {
     ctx.fillStyle = `rgba(220,232,255,${0.20 * state.lightning})`;
     ctx.fillRect(0, 0, W, H);
     const bx = state.lightningX || 900;
-    ctx.strokeStyle = `rgba(255,250,220,${0.9 * state.lightning})`;
-    ctx.lineWidth = 3.4; ctx.lineJoin = 'round';
+    // Jagged main channel with a glow pass and two thin branches.
+    const channel = [[bx, 126], [bx - 14, 178], [bx + 4, 186], [bx - 20, 248], [bx - 2, 254], [bx - 30, 330]];
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const [width, alpha] of [[9, 0.16], [4.5, 0.4], [2, 0.95]]) {
+      ctx.strokeStyle = `rgba(255,250,220,${alpha * state.lightning})`;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      channel.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = `rgba(255,250,220,${0.55 * state.lightning})`;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(bx, 132);
-    ctx.lineTo(bx - 26, 196); ctx.lineTo(bx + 8, 196);
-    ctx.lineTo(bx - 38, 322); ctx.lineTo(bx + 22, 214); ctx.lineTo(bx - 4, 214);
-    ctx.closePath(); ctx.stroke();
+    ctx.moveTo(bx - 14, 178); ctx.lineTo(bx - 48, 222); ctx.lineTo(bx - 40, 228); ctx.lineTo(bx - 66, 272);
+    ctx.moveTo(bx - 20, 248); ctx.lineTo(bx + 16, 286); ctx.lineTo(bx + 8, 292); ctx.lineTo(bx + 34, 330);
+    ctx.stroke();
   }
   // Global vignette: one cheap post-pass that lifts every frame.
   const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.98);
