@@ -4,11 +4,11 @@
 // states — a cast in the water, a fish on the line, a counted catch.
 
 import { seedFromQuery, clamp } from './random.js';
-import { newGame, updateWorld, stockSchool, say, VIEW } from './world.js';
+import { newGame, updateWorld, stockSchool, say, VIEW, makeFish, speciesSeen } from './world.js';
 import { pressAction, releaseAction, updateFishing, castSnapshot, maxCastX } from './fishing.js';
 import { drawScene } from './render.js';
 import { drawHud, drawTitle, drawCatchCard, drawLog, drawShop, drawHelp, drawDayEnd } from './panels.js';
-import { SHOP, gearOf } from './species.js';
+import { SHOP, SPECIES, WEATHERS, gearOf } from './species.js';
 import { sfx, setMuted, isMuted } from './audio.js';
 
 const canvas = document.getElementById('lake');
@@ -144,6 +144,8 @@ function render() {
 // --- Scripted play for screenshots: an honest angler policy using the
 // same press/release/update path a human does, just faster than real time.
 function autoStep(dt) {
+  // Shot driver only: keep the scripted day from ending mid-hunt.
+  if (state.shotMode && state.dayT > 0.92) state.dayT = 0.05;
   const c = state.cast;
   if (state.screen === 'catch') { state.screen = 'play'; return; }
   if (state.screen !== 'play') { step(dt); return; }
@@ -170,21 +172,59 @@ function playUntil(predicate, maxSeconds) {
   return predicate();
 }
 
+// Deterministic scene preset for one screenshot: time of day, weather
+// and spot are set for the frozen frame after honest scripted play.
+// Gated behind ?shot= — normal play never sees these presets, and the
+// forced Dawnmother below never leaks into normal spawn rates.
+function shotPreset({ dayT, weatherId, spotIndex }) {
+  state.dayT = dayT;
+  state.weather = WEATHERS.find((w) => w.id === weatherId);
+  state.weatherT = 9999;
+  if (spotIndex !== undefined) state.spotIndex = spotIndex;
+  state.messageT = 0;
+  state.floaters = [];
+}
+
+// Shot mode only: put one big Dawnmother in the water so the scripted
+// angler can catch her through the real cast/bite/reel mechanics.
+function forceDawnmother() {
+  const gold = SPECIES.find((sp) => sp.id === 'gold');
+  const f = makeFish(state, gold);
+  f.len = 0.98; f.weight = 7.84; f.value = 224;
+  f.x = 860; f.y = VIEW.waterY + 120; f.homeY = f.y; f.dir = -1;
+  state.school = [f];
+}
+
 function runShot(name) {
+  state.shotMode = true;
   state.screen = 'play';
   state.dayT = 0.03;
   if (name === 'cast') {
+    // Night rain at Reed Hollow: nibble on the bobber, lightning flash.
     playUntil(() => state.catches >= 2, 240);
     playUntil(() => state.cast && state.cast.phase === 'nibbling', 120);
+    shotPreset({ dayT: 0.86, weatherId: 'rain', spotIndex: 1 });
+    state.lightning = 0.9; state.lightningX = 920;
+    for (let i = 0; i < 16; i++) {
+      state.ripples.push({ x: 340 + i * 58, y: VIEW.waterY + 6 + (i % 4) * 16, r: 8 + (i % 5) * 5, max: 30, t: 0.2 });
+    }
   } else if (name === 'cover') {
-    // Fish until a proper fish is on the line, mid-fight, tension green.
+    // Dusk breeze at Lantern Dock, mid-fight with tension in the green.
     playUntil(() => state.catches >= 3, 300);
     playUntil(() => state.cast && state.cast.phase === 'reeling' &&
       state.cast.fish.len >= 0.38 && state.cast.progress >= 0.42, 420);
     playUntil(() => !state.cast || state.cast.phase !== 'reeling' || state.cast.inBand, 30);
+    shotPreset({ dayT: 0.66, weatherId: 'breeze', spotIndex: 0 });
   } else if (name === 'catch') {
-    playUntil(() => state.catches >= 3 && state.screen === 'catch' &&
-      state.lastCatch && state.lastCatch.sp.rarity >= 2, 420);
+    // Golden dawn: meet four species honestly, then the Dawnmother
+    // herself is caught for the LEGENDARY card (NEW SPECIES 5/7).
+    playUntil(() => speciesSeen(state) >= 4, 900);
+    if (state.screen === 'catch') state.screen = 'play';
+    forceDawnmother();
+    playUntil(() => state.screen === 'catch' && state.lastCatch &&
+      state.lastCatch.sp.id === 'gold', 600);
+    shotPreset({ dayT: 0.04, weatherId: 'clear', spotIndex: 0 });
+    stockSchool(state); // lively dawn water around the card
   } else if (name === 'shop') {
     playUntil(() => state.catches >= 4, 300);
     if (state.screen === 'catch') state.screen = 'play';
@@ -192,10 +232,19 @@ function runShot(name) {
     buyOrEquip(SHOP.find((g) => g.id === 'bait2'));
     buyOrEquip(SHOP.find((g) => g.id === 'rod2'));
     state.screen = 'shop';
+    shotPreset({ dayT: 0.3, weatherId: 'clear', spotIndex: 0 });
   } else if (name === 'log') {
-    playUntil(() => state.catches >= 5, 360);
+    // Morning mist at Deep Bell Buoy: full-screen collection grid with
+    // four species met (Dawnmother among them) and three silhouettes.
+    playUntil(() => speciesSeen(state) >= 3, 900);
+    if (state.screen === 'catch') state.screen = 'play';
+    forceDawnmother();
+    playUntil(() => state.screen === 'catch' && state.lastCatch &&
+      state.lastCatch.sp.id === 'gold', 600);
     if (state.screen === 'catch') state.screen = 'play';
     state.screen = 'log';
+    shotPreset({ dayT: 0.34, weatherId: 'mist', spotIndex: 2 });
+    stockSchool(state);
   }
   state.frozen = true;
   input.holding = false;
