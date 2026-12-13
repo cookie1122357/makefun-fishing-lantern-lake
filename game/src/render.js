@@ -35,6 +35,9 @@ export function drawFishShape(ctx, sp, lenPx, wag, alpha) {
   ctx.bezierCurveTo(L * 0.56, 0, L * 0.52, Hh * 0.1, L * 0.3, Hh * 0.42);
   ctx.bezierCurveTo(-L * 0.05, Hh * 0.66, -L * 0.34, Hh * 0.4, -L * 0.48, 0);
   ctx.closePath(); ctx.fill();
+  // Dark outline so pale fish (Paper Koi) read against pale water.
+  ctx.strokeStyle = 'rgba(10,20,30,0.38)'; ctx.lineWidth = Math.max(1, L * 0.012);
+  ctx.stroke();
   // Dorsal fin.
   ctx.fillStyle = sp.fin;
   ctx.beginPath();
@@ -95,7 +98,9 @@ export function drawFishShape(ctx, sp, lenPx, wag, alpha) {
 function drawSky(ctx, state) {
   const spot = spotOf(state), phase = phaseOf(state);
   const night = phase.id === 'night';
-  ctx.fillStyle = grad(ctx, 0, 0, 0, WY, [[0, spot.sky[0]], [0.72, spot.sky[1]], [1, '#f7c489']]);
+  ctx.fillStyle = night
+    ? grad(ctx, 0, 0, 0, WY, [[0, '#101a36'], [0.72, '#2c3560'], [1, '#5c4a63']])
+    : grad(ctx, 0, 0, 0, WY, [[0, spot.sky[0]], [0.72, spot.sky[1]], [1, '#f7c489']]);
   ctx.fillRect(0, 0, W, WY);
   // Stars fade in toward night.
   const starA = phase.id === 'night' ? 0.9 : phase.id === 'dusk' || phase.id === 'dawn' ? 0.35 : 0.05;
@@ -113,14 +118,19 @@ function drawSky(ctx, state) {
     ctx.fillStyle = glow; ctx.fillRect(sunX - 200, sunY - 200, 400, 400);
     ctx.fillStyle = '#ffe3a3'; ctx.beginPath(); ctx.arc(sunX, sunY, 34, 0, 7); ctx.fill();
   } else {
-    ctx.fillStyle = '#f2ead2'; ctx.beginPath(); ctx.arc(1040, 110, 30, 0, 7); ctx.fill();
-    ctx.fillStyle = spot.sky[0]; ctx.beginPath(); ctx.arc(1056, 100, 26, 0, 7); ctx.fill();
+    // True crescent path (no opaque cutout disc against the gradient).
+    ctx.fillStyle = '#f2ead2';
+    ctx.beginPath();
+    ctx.arc(1040, 110, 30, -Math.PI / 2, Math.PI / 2, true);
+    ctx.quadraticCurveTo(1076, 110, 1040, 80);
+    ctx.closePath(); ctx.fill();
   }
-  // Clouds drift with the breeze.
-  ctx.fillStyle = night ? 'rgba(40,52,86,0.8)' : 'rgba(255,236,220,0.75)';
+  // Clouds drift with the breeze, kept below the HUD bar and spot tabs
+  // (y<130) so they never slide behind the interface text.
+  ctx.fillStyle = night ? 'rgba(40,52,86,0.6)' : 'rgba(255,236,220,0.55)';
   for (let i = 0; i < 6; i++) {
     const cx = ((i * 263 + state.time * (6 + i * 2)) % (W + 320)) - 160;
-    const cy = 56 + (i % 3) * 52;
+    const cy = 172 + (i % 3) * 48;
     for (const [dx, dy, r] of [[0, 0, 42], [38, 6, 32], [-40, 8, 30], [8, -14, 30]]) {
       ctx.beginPath(); ctx.ellipse(cx + dx, cy + dy, r * 1.5, r * 0.52, 0, 0, 7); ctx.fill();
     }
@@ -389,9 +399,26 @@ function drawLineAndBobber(ctx, state) {
   }
 }
 
+// Lantern light shimmering on the water under each lamp: dock posts,
+// the two hanging lanterns, and a fainter row for the far-shore village.
+function drawLanternReflections(ctx, state) {
+  const lamps = [[52, 0.30], [300, 0.30], [70, 0.24], [1210, 0.24]];
+  for (let i = 0; i < 16; i++) lamps.push([360 + i * 56 + Math.sin(i * 8.3) * 14, 0.10]);
+  for (const [lx, strength] of lamps) {
+    for (let r = 0; r < 11; r++) {
+      const y = WY + 10 + r * 11;
+      const wob = Math.sin(state.time * 2.4 + r * 1.6 + lx) * (3 + r * 1.5);
+      const w = Math.max(4, 26 - r * 1.7);
+      ctx.fillStyle = `rgba(255,196,100,${strength * (1 - r / 12)})`;
+      ctx.fillRect(lx + wob - w / 2, y, w, 2.6);
+    }
+  }
+}
+
 export function drawScene(ctx, state) {
   drawSky(ctx, state);
   drawWater(ctx, state);
+  drawLanternReflections(ctx, state);
   drawSpotProps(ctx, state);
   // The school, dimmer with depth, the hooked fish bright and thrashing.
   const sorted = [...state.school].sort((a, b) => a.y - b.y);
@@ -491,13 +518,31 @@ export function drawScene(ctx, state) {
   // Phase tint over everything, then rain streaks.
   ctx.fillStyle = phaseOf(state).tint; ctx.fillRect(0, 0, W, H);
   if (state.weather.id === 'rain') {
-    ctx.strokeStyle = 'rgba(200,225,255,0.4)'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(200,225,255,0.45)'; ctx.lineWidth = 1.6;
     ctx.beginPath();
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 110; i++) {
       const x = (i * 137 + state.time * 260) % (W + 60) - 30;
       const y = (i * 89 + state.time * 620) % H;
       ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 22);
     }
     ctx.stroke();
   }
+  // Lightning flash over rainy water (state.lightning decays in world.js).
+  if (state.lightning > 0) {
+    ctx.fillStyle = `rgba(220,232,255,${0.20 * state.lightning})`;
+    ctx.fillRect(0, 0, W, H);
+    const bx = state.lightningX || 900;
+    ctx.strokeStyle = `rgba(255,250,220,${0.9 * state.lightning})`;
+    ctx.lineWidth = 3.4; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx, 132);
+    ctx.lineTo(bx - 26, 196); ctx.lineTo(bx + 8, 196);
+    ctx.lineTo(bx - 38, 322); ctx.lineTo(bx + 22, 214); ctx.lineTo(bx - 4, 214);
+    ctx.closePath(); ctx.stroke();
+  }
+  // Global vignette: one cheap post-pass that lifts every frame.
+  const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, H * 0.98);
+  vig.addColorStop(0, 'rgba(6,10,20,0)');
+  vig.addColorStop(1, 'rgba(6,10,20,0.34)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
 }
