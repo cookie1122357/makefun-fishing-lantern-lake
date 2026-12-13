@@ -9,6 +9,19 @@ An original, offline canvas fishing game built for the
 No libraries, no image or sound files — every fish, lantern and splash is
 drawn and synthesized in code.
 
+**7 species (1 legendary) · 3 spots · 5 times of day · 4 weathers
+(clear / breeze / rain with lightning / mist) · rods, bait & line shop ·
+daily quests · full-screen collection & catch log · tension-band fight
+with telegraphed surges · fully procedural art & synthesized audio,
+zero assets, offline.**
+
+How to play, in five lines: aim with the mouse; hold SPACE to charge
+the cast and release to throw; ignore the nibble teases and strike only
+when the bobber plunges with a `!`; hold to reel, keep the tension
+meter in the green band, and ease off when the fish telegraphs a surge;
+sell the day in the collection log (L) and spend it in the tackle
+shop (B) before the lanterns take over.
+
 ## Play
 
 Serve the folder and open the game, or open `game/index.html` directly:
@@ -32,8 +45,9 @@ node serve.ts        # http://localhost:8080
   meet 4 species, earn 200c, with progress bars and a 7-species
   collection strip that lights up as you meet them. Rare fish glow
   and sparkle under the surface; hooked fish wear their rarity stars.
-- Every catch is **counted in the ledger** (L): species, size, weight,
-  spot, hour, and what the day is worth. Spend it in the **tackle shop**
+- Every catch is **counted in the collection log** (L): a full-screen
+  7-species grid (unmet species stay silhouettes marked `???`, the
+  Dawnmother's slot ringed in gold) over the recent-catches ledger. Spend it in the **tackle shop**
   (B): bait draws rarer fish and lengthens the bite window, rods widen
   the safe tension band and the cast, line survives the red.
 
