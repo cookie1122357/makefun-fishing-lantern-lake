@@ -24,13 +24,13 @@ function text(ctx, s, x, y, size, color, align, weight) {
 }
 
 export function drawHud(ctx, state) {
-  panel(ctx, 14, 12, 1252, 58, 14);
+  panel(ctx, 14, 12, 1252, 58, 14, 'rgba(13,22,38,0.94)');
   text(ctx, '🏮 Lantern Lake', 32, 50, 27, '#ffd98a', 'left', 800);
   const phase = phaseOf(state), spot = spotOf(state);
   text(ctx, `${phase.name} · ${state.weather.name}`, 330, 50, 20, '#cfe3f5');
   // Day clock bar.
-  ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.roundRect(560, 34, 150, 10, 5); ctx.fill();
-  ctx.fillStyle = '#ffb35c'; ctx.beginPath(); ctx.roundRect(560, 34, 150 * clamp(state.dayT, 0, 1), 10, 5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.roundRect(598, 34, 118, 10, 5); ctx.fill();
+  ctx.fillStyle = '#ffb35c'; ctx.beginPath(); ctx.roundRect(598, 34, 118 * clamp(state.dayT, 0, 1), 10, 5); ctx.fill();
   text(ctx, `🪙 ${state.coins}`, 736, 50, 23, '#ffd94d', 'left', 800);
   text(ctx, `🐟 Caught ${state.catches}`, 838, 50, 21, '#a8e6b8', 'left', 700);
   text(ctx, `Day worth ${state.dayValue}c`, 1002, 50, 21, '#ffd98a', 'left', 700);
@@ -55,10 +55,11 @@ export function drawHud(ctx, state) {
       ['📖 Meet 4 species', seen.size, 4],
       ['🪙 Earn 200c', state.dayValue, 200],
     ];
-    panel(ctx, 966, 132, 300, 118, 12, 'rgba(13,22,38,0.72)');
-    text(ctx, 'DAILY QUESTS', 984, 158, 15, '#ffd98a', 'left', 900);
+    // Below the hanging lantern (x~1210, y124-228) so nothing overlaps.
+    panel(ctx, 966, 240, 300, 118, 12, 'rgba(13,22,38,0.78)');
+    text(ctx, 'DAILY QUESTS', 984, 266, 15, '#ffd98a', 'left', 900);
     quests.forEach(([label, val, goal], i) => {
-      const y = 182 + i * 24;
+      const y = 290 + i * 24;
       const done = val >= goal;
       text(ctx, `${done ? '✅' : label}`, 984, y, 15, done ? '#7dffb0' : '#e8dcc0', 'left', 700);
       if (done) text(ctx, label.slice(2), 1014, y, 15, '#7dffb0', 'left', 700);
@@ -78,14 +79,39 @@ export function drawHud(ctx, state) {
     });
   }
 
-  // Message line.
+  // Message bubble: opaque backing over open sky, clear of the quest
+  // panel (right) and the hanging lanterns (both edges).
   if (state.messageT > 0 && state.screen === 'play') {
-    panel(ctx, 340, 742, 600, 42, 12, 'rgba(13,22,38,0.78)');
-    text(ctx, state.message, 640, 770, 19, '#f4ecd8', 'center', 600);
+    ctx.font = `600 20px ${FONT}`;
+    const bw = Math.min(620, Math.max(420, ctx.measureText(state.message).width + 56));
+    panel(ctx, 640 - bw / 2, 134, bw, 46, 14, 'rgba(13,22,38,0.94)');
+    text(ctx, state.message, 640, 164, 20, '#f4ecd8', 'center', 600);
   }
-  text(ctx, 'SPACE hold/release cast · strike on ! · B shop · L log · H help · P pause', 640, 788, 15, 'rgba(230,240,250,0.75)', 'center', 500);
+  drawKeyHints(ctx);
 
   drawMeters(ctx, state);
+}
+
+// Bottom control hints as pill key caps on a semi-opaque bar, so the
+// controls read at a glance (and in a screenshot) as a finished game.
+function drawKeyHints(ctx) {
+  const hints = [['SPACE', 'Cast / Reel'], ['MOUSE', 'Aim'], ['1-3', 'Spots'],
+    ['B', 'Shop'], ['L', 'Collection'], ['H', 'Help'], ['P', 'Pause']];
+  ctx.font = `800 16px ${FONT}`;
+  const widths = hints.map(([k, label]) =>
+    ctx.measureText(k).width + 22 + ctx.measureText(label).width + 30);
+  const total = widths.reduce((a, b) => a + b, 0) + (hints.length - 1) * 10;
+  panel(ctx, 640 - total / 2 - 16, 752, total + 32, 40, 14, 'rgba(13,22,38,0.82)');
+  let x = 640 - total / 2;
+  hints.forEach(([k, label], i) => {
+    const kw = ctx.measureText(k).width + 22;
+    ctx.fillStyle = 'rgba(255,233,184,0.16)';
+    ctx.beginPath(); ctx.roundRect(x, 760, kw, 24, 8); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,217,140,0.65)'; ctx.lineWidth = 1.4; ctx.stroke();
+    text(ctx, k, x + kw / 2, 777, 16, '#ffe9b8', 'center', 800);
+    text(ctx, label, x + kw + 8, 777, 16, '#e8f0f8', 'left', 600);
+    x += widths[i] + 10;
+  });
 }
 
 function drawMeters(ctx, state) {
@@ -105,10 +131,10 @@ function drawMeters(ctx, state) {
   }
   if (c.phase === 'reeling') {
     const rod = gearOf(state, 'rod');
-    panel(ctx, 390, 596, 500, 118, 14);
-    text(ctx, `REELING: ${'★'.repeat(c.fish.sp.rarity)} ${c.fish.sp.name}`, 640, 626, 20, '#ffe9b8', 'center', 800);
+    panel(ctx, 390, 590, 500, 124, 14);
+    text(ctx, `REELING: ${'★'.repeat(c.fish.sp.rarity)} ${c.fish.sp.name}`, 640, 616, 20, '#ffe9b8', 'center', 800);
     // Tension bar with the safe band painted in.
-    const bx = 424, bw = 432, by = 640;
+    const bx = 424, bw = 432, by = 646;
     ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 9); ctx.fill();
     ctx.fillStyle = 'rgba(110,220,130,0.55)';
     ctx.fillRect(bx + bw * 0.30, by, bw * rod.band, 20);
@@ -120,12 +146,17 @@ function drawMeters(ctx, state) {
     ctx.strokeStyle = '#a8ffb8'; ctx.lineWidth = 2.4;
     ctx.strokeRect(bx + bw * 0.30, by - 2, bw * rod.band, 24);
     text(ctx, 'SAFE', bx + bw * (0.30 + rod.band / 2), by + 15, 12, '#0d2a16', 'center', 900);
-    text(ctx, 'TENSION — keep it in the green', 640, 682, 15, '#cfe3f5', 'center', 700);
+    text(ctx, 'TENSION — keep it in the green', 640, 638, 14, '#cfe3f5', 'center', 700);
     // Landing progress.
+    text(ctx, 'LANDING PROGRESS', bx, 684, 11, '#9fc6e8', 'left', 800);
     ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(bx, 690, bw, 12, 6); ctx.fill();
     ctx.fillStyle = '#6fc3ff'; ctx.beginPath(); ctx.roundRect(bx, 690, bw * c.progress, 12, 6); ctx.fill();
-    if (c.surge.state === 'warn') text(ctx, '⚠ it gathers — get ready to ease off', 640, 592, 19, '#ffd94d', 'center', 800);
-    if (c.surge.state === 'surge') text(ctx, '💥 SURGE! RELEASE!', 640, 592, 22, '#ff9d8a', 'center', 900);
+    if (c.surge.state === 'warn' || c.surge.state === 'surge') {
+      const surge = c.surge.state === 'surge';
+      panel(ctx, surge ? 500 : 430, 550, surge ? 280 : 420, 34, 12, 'rgba(13,22,38,0.88)');
+      text(ctx, surge ? '💥 SURGE! RELEASE!' : '⚠ it gathers — get ready to ease off',
+        640, 574, surge ? 22 : 19, surge ? '#ff9d8a' : '#ffd94d', 'center', surge ? 900 : 800);
+    }
   }
 }
 
@@ -165,38 +196,119 @@ export function drawCatchCard(ctx, state) {
   }
   ctx.globalAlpha = 1;
   const rarityName = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'LEGENDARY'][e.sp.rarity];
-  text(ctx, '🎉 CATCH COUNTED!', 640, 186, 34, '#7dffb0', 'center', 900);
+  const legendary = e.sp.rarity >= 5;
+  const isNewSpecies = state.log.filter((x) => x.sp.id === e.sp.id).length === 1;
+  if (legendary) {
+    // Golden banner, light rays and a halo: the lake's elder gets a parade.
+    const banner = ctx.createLinearGradient(300, 0, 980, 0);
+    banner.addColorStop(0, 'rgba(146,96,10,0.95)');
+    banner.addColorStop(0.5, 'rgba(232,163,23,0.98)');
+    banner.addColorStop(1, 'rgba(146,96,10,0.95)');
+    ctx.fillStyle = banner;
+    ctx.beginPath(); ctx.roundRect(300, 130, 680, 64, 20); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(300, 130, 680, 470, 20); ctx.clip();
+    ctx.translate(640, 318);
+    ctx.fillStyle = 'rgba(255,217,77,0.10)';
+    for (let i = 0; i < 12; i++) {
+      ctx.save(); ctx.rotate((i / 12) * Math.PI * 2 + state.time * 0.15);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(330, -26); ctx.lineTo(330, 26);
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, 210);
+    halo.addColorStop(0, 'rgba(255,217,77,0.55)'); halo.addColorStop(1, 'rgba(255,217,77,0)');
+    ctx.fillStyle = halo; ctx.fillRect(-215, -215, 430, 430);
+    ctx.restore();
+    text(ctx, '★ LEGENDARY CATCH ★', 640, 176, 38, '#fff6cf', 'center', 900);
+  } else {
+    text(ctx, '🎉 CATCH COUNTED!', 640, 186, 34, '#7dffb0', 'center', 900);
+  }
   text(ctx, `— ${rarityName} · species ${speciesSeen(state)}/7 —`, 640, 216, 17,
     e.sp.rarity >= 3 ? '#ffd94d' : '#9fc6e8', 'center', 800);
+  if (isNewSpecies) {
+    const label = `✦ NEW SPECIES ${speciesSeen(state)}/7`;
+    ctx.font = `900 17px ${FONT}`;
+    const bw = ctx.measureText(label).width + 34;
+    panel(ctx, 962 - bw, 204, bw, 36, 18, 'rgba(146,96,10,0.95)');
+    text(ctx, label, 962 - bw / 2, 228, 17, '#fff6cf', 'center', 900);
+  }
   ctx.save(); ctx.translate(640, 310);
-  drawFishShape(ctx, e.sp, 262, Math.sin(state.time * 5) * 0.7, 1);
+  drawFishShape(ctx, e.sp, legendary ? 308 : 262, Math.sin(state.time * 5) * 0.7, 1);
   ctx.restore();
-  text(ctx, e.sp.name, 640, 392, 38, '#ffe9b8', 'center', 900);
+  text(ctx, e.sp.name, 640, 392, 38, legendary ? '#ffd94d' : '#ffe9b8', 'center', 900);
   stars(ctx, e.sp.rarity, 640, 424);
-  text(ctx, `${(e.len * 100).toFixed(0)} cm · ${e.weight.toFixed(2)} kg · worth ${e.value} coins`, 640, 462, 24, '#f4ecd8', 'center', 700);
+  text(ctx, `${(e.len * 100).toFixed(0)} cm · ${e.weight.toFixed(2)} kg · +${e.value} coins`, 640, 462, 24, '#f4ecd8', 'center', 700);
   text(ctx, `"${e.sp.note}"`, 640, 498, 19, '#b9cfe2', 'center', 500);
   text(ctx, `Catch #${state.catches} · day worth ${state.dayValue}c · purse ${state.coins}c`, 640, 534, 20, '#ffd98a', 'center', 700);
   text(ctx, 'SPACE / click: keep fishing      B: tackle shop      L: log', 640, 574, 18, '#9fc6e8', 'center', 600);
 }
 
+// Full-screen collection + catch log: the 7-species grid is the game's
+// progression made visible — met species in colour with their best
+// weight, unmet ones as dark silhouettes marked "???", and the
+// Dawnmother's slot ringed in gold whether she has been met or not.
+// Reads the catch log only; never mutates it.
 export function drawLog(ctx, state) {
-  panel(ctx, 250, 96, 780, 590, 20, 'rgba(10,20,36,0.93)');
-  text(ctx, '📖 The Day\'s Ledger', 640, 150, 36, '#ffd98a', 'center', 900);
-  text(ctx, `${state.catches} caught · ${state.escapes} escaped · ${speciesSeen(state)}/7 species · day worth ${state.dayValue} coins · purse ${state.coins}c`,
-    640, 188, 20, '#f4ecd8', 'center', 700);
-  if (state.best) text(ctx, `Best so far: ${state.best.sp.name}, ${state.best.weight.toFixed(2)} kg, ${state.best.value}c`, 640, 220, 19, '#a8e6b8', 'center', 600);
-  if (!state.log.length) {
-    text(ctx, 'No catches yet. The lake is patient; be likewise.', 640, 320, 22, '#b9cfe2', 'center', 500);
-  }
-  state.log.slice(0, 9).forEach((e, i) => {
-    const y = 262 + i * 42;
-    ctx.save(); ctx.translate(330, y - 8); drawFishShape(ctx, e.sp, 74, 0.3, 1); ctx.restore();
-    text(ctx, `#${e.at} ${e.sp.name}`, 392, y, 20, '#ffe9b8', 'left', 700);
-    text(ctx, `${(e.len * 100).toFixed(0)}cm · ${e.weight.toFixed(2)}kg`, 640, y, 19, '#cfe3f5', 'left', 500);
-    text(ctx, `${e.spot} · ${e.phase}`, 830, y, 17, '#9fc6e8', 'left', 500);
-    text(ctx, `+${e.value}c`, 990, y, 20, '#ffd94d', 'right', 800);
+  panel(ctx, 36, 130, 1208, 606, 20, 'rgba(10,20,36,0.95)');
+  text(ctx, '📖 Collection — Catch Log', 640, 178, 36, '#ffd98a', 'center', 900);
+  text(ctx, `${speciesSeen(state)}/7 species met · ${state.catches} caught · ${state.escapes} escaped · day worth ${state.dayValue} coins · purse ${state.coins}c`,
+    640, 208, 19, '#f4ecd8', 'center', 700);
+  const cardW = 282, cardH = 196, gap = 14, x0 = 56, y0 = 224;
+  SPECIES.forEach((sp, i) => {
+    const x = x0 + (i % 4) * (cardW + gap), y = y0 + Math.floor(i / 4) * (cardH + gap);
+    const entries = state.log.filter((e) => e.sp.id === sp.id);
+    const seen = entries.length > 0;
+    const legendary = sp.rarity >= 5;
+    if (legendary) {
+      const glow = ctx.createRadialGradient(x + cardW / 2, y + cardH / 2, 10, x + cardW / 2, y + cardH / 2, 200);
+      glow.addColorStop(0, 'rgba(255,217,77,0.38)'); glow.addColorStop(1, 'rgba(255,217,77,0)');
+      ctx.fillStyle = glow; ctx.fillRect(x - 30, y - 30, cardW + 60, cardH + 60);
+    }
+    panel(ctx, x, y, cardW, cardH, 14,
+      legendary ? 'rgba(74,52,10,0.92)' : seen ? 'rgba(24,44,66,0.92)' : 'rgba(16,24,40,0.92)');
+    if (legendary) {
+      ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, 14); ctx.stroke();
+      text(ctx, '★ LEGENDARY ★', x + cardW / 2, y + 26, 15, '#ffd94d', 'center', 900);
+    }
+    ctx.save(); ctx.translate(x + cardW / 2, y + 78);
+    if (seen) {
+      drawFishShape(ctx, sp, 168, Math.sin(state.time * 3 + i) * 0.4, 1);
+    } else {
+      // Unmet: a dark silhouette, same shape, no colours given away.
+      drawFishShape(ctx, { ...sp, body: '#1c2940', belly: '#1c2940', fin: '#141f31' }, 148, 0.2, 1);
+    }
+    ctx.restore();
+    text(ctx, seen ? sp.name : '???', x + cardW / 2, y + 138, 23,
+      legendary ? '#ffd94d' : seen ? '#ffe9b8' : '#7d93ad', 'center', 900);
+    text(ctx, '★'.repeat(sp.rarity) + '☆'.repeat(5 - sp.rarity), x + cardW / 2, y + 162, 17, '#ffd94d', 'center', 700);
+    if (seen) {
+      const bestW = Math.max(...entries.map((e) => e.weight));
+      text(ctx, `Best ${bestW.toFixed(2)} kg · caught ×${entries.length}`, x + cardW / 2, y + 184, 15, '#a8e6b8', 'center', 700);
+    } else {
+      text(ctx, legendary ? 'A golden elder keeps dawn hours…' : 'Not yet met — try another hour or spot',
+        x + cardW / 2, y + 184, 13, '#7d93ad', 'center', 600);
+    }
   });
-  text(ctx, 'L / ESC: back to the water', 640, 662, 18, '#9fc6e8', 'center', 600);
+  // Eighth card: the recent-catches ledger, so the log still reads as a log.
+  const x = x0 + 3 * (cardW + gap), y = y0 + cardH + gap;
+  panel(ctx, x, y, cardW, cardH, 14, 'rgba(24,38,60,0.92)');
+  text(ctx, 'RECENT CATCHES', x + cardW / 2, y + 30, 16, '#ffd98a', 'center', 900);
+  if (!state.log.length) {
+    text(ctx, 'No catches yet.', x + cardW / 2, y + 76, 16, '#b9cfe2', 'center', 600);
+    text(ctx, 'The lake is patient; be likewise.', x + cardW / 2, y + 102, 15, '#b9cfe2', 'center', 500);
+  }
+  state.log.slice(0, 5).forEach((e, i) => {
+    const ly = y + 62 + i * 27;
+    ctx.save(); ctx.translate(x + 40, ly - 6); drawFishShape(ctx, e.sp, 44, 0.3, 1); ctx.restore();
+    text(ctx, `#${e.at} ${e.sp.name}`, x + 80, ly, 15, '#ffe9b8', 'left', 700);
+    text(ctx, `+${e.value}c`, x + cardW - 16, ly, 15, '#ffd94d', 'right', 800);
+  });
+  if (state.best) {
+    text(ctx, `Best: ${state.best.sp.name} · ${state.best.weight.toFixed(2)} kg · ${state.best.value}c`,
+      640, y0 + 2 * cardH + gap + 58, 17, '#a8e6b8', 'center', 700);
+  }
+  text(ctx, 'L / ESC: back to the water', 640, 720, 17, '#9fc6e8', 'center', 600);
 }
 
 export function drawShop(ctx, state) {
