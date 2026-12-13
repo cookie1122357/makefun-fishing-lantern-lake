@@ -64,10 +64,10 @@ export function drawHud(ctx, state) {
       text(ctx, `${done ? '✅' : label}`, 984, y, 15, done ? '#7dffb0' : '#e8dcc0', 'left', 700);
       if (done) text(ctx, label.slice(2), 1014, y, 15, '#7dffb0', 'left', 700);
       ctx.fillStyle = 'rgba(255,255,255,0.15)';
-      ctx.beginPath(); ctx.roundRect(1136, y - 11, 82, 10, 5); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(1128, y - 11, 72, 10, 5); ctx.fill();
       ctx.fillStyle = done ? '#7dffb0' : '#ffb35c';
-      ctx.beginPath(); ctx.roundRect(1136, y - 11, 82 * clamp(val / goal, 0, 1), 10, 5); ctx.fill();
-      text(ctx, `${Math.min(val, goal)}/${goal}`, 1226, y, 13, '#cfe3f5', 'left', 700);
+      ctx.beginPath(); ctx.roundRect(1128, y - 11, 72 * clamp(val / goal, 0, 1), 10, 5); ctx.fill();
+      text(ctx, `${Math.min(val, goal)}/${goal}`, 1254, y, 13, '#cfe3f5', 'right', 700);
     });
     panel(ctx, 14, 668, 300, 66, 12, 'rgba(13,22,38,0.72)');
     text(ctx, `SPECIES ${seen.size}/7`, 30, 692, 14, '#ffd98a', 'left', 900);
