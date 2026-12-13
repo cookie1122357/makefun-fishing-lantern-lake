@@ -59,7 +59,7 @@ export function makeFish(state, sp) {
 export function stockSchool(state) {
   state.school = [];
   const spot = spotOf(state), phase = phaseOf(state);
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 16; i++) {
     const sp = speciesFor(state.rng, spot.id, phase.id, state.gear.bait);
     const fish = makeFish(state, sp);
     fish.homeY = fish.y;
