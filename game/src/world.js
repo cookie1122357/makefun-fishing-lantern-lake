@@ -23,6 +23,7 @@ export function newGame(seed) {
     aim: { x: 820, y: VIEW.waterY + 30 },
     cast: null, // the fishing state machine lives here (see fishing.js)
     school: [], particles: [], ripples: [], floaters: [],
+    lightning: 0, lightningX: 900, // rain flash, decays in updateWorld
     banner: null, message: 'Hold SPACE or mouse to charge, release to cast.',
     messageT: 6,
     stats: { casts: 0, bites: 0, hooks: 0 },
@@ -118,6 +119,12 @@ export function updateWorld(state, dt) {
   // Ambient rain and breeze ripples.
   if (state.weather.id === 'rain' && state.rng.chance(dt * 14)) {
     state.ripples.push({ x: state.rng.range(300, 1260), y: VIEW.waterY + state.rng.range(4, 60), r: 3, max: 26, t: 0 });
+  }
+  // Occasional lightning while it rains; purely visual, no bite effect.
+  if (state.lightning > 0) state.lightning = Math.max(0, state.lightning - dt * 2.6);
+  else if (state.weather.id === 'rain' && state.rng.chance(dt * 0.07)) {
+    state.lightning = 1;
+    state.lightningX = state.rng.range(520, 1140);
   }
   for (const p of state.particles) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
   state.particles = state.particles.filter((p) => p.t < p.life);
