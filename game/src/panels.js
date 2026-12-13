@@ -4,7 +4,7 @@
 
 import { clamp } from './random.js';
 import { VIEW, spotOf, phaseOf, speciesSeen } from './world.js';
-import { SPOTS, SHOP, gearOf } from './species.js';
+import { SPOTS, SHOP, SPECIES, gearOf } from './species.js';
 import { drawFishShape } from './render.js';
 
 const W = VIEW.w, H = VIEW.h;
@@ -47,6 +47,37 @@ export function drawHud(ctx, state) {
   panel(ctx, 14, 82, 330, 40, 10, 'rgba(13,22,38,0.66)');
   text(ctx, `🎣 ${gearOf(state, 'rod').name} · ${gearOf(state, 'bait').name}`, 28, 108, 16, '#e8dcc0');
 
+  // Daily quests + species collection: the day's goals stay on screen.
+  if (state.screen === 'play' || state.screen === 'catch') {
+    const seen = new Set(state.log.map((e) => e.sp.id));
+    const quests = [
+      ['🎯 Catch 8 fish', state.catches, 8],
+      ['📖 Meet 4 species', seen.size, 4],
+      ['🪙 Earn 200c', state.dayValue, 200],
+    ];
+    panel(ctx, 966, 132, 300, 118, 12, 'rgba(13,22,38,0.72)');
+    text(ctx, 'DAILY QUESTS', 984, 158, 15, '#ffd98a', 'left', 900);
+    quests.forEach(([label, val, goal], i) => {
+      const y = 182 + i * 24;
+      const done = val >= goal;
+      text(ctx, `${done ? '✅' : label}`, 984, y, 15, done ? '#7dffb0' : '#e8dcc0', 'left', 700);
+      if (done) text(ctx, label.slice(2), 1014, y, 15, '#7dffb0', 'left', 700);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.beginPath(); ctx.roundRect(1136, y - 11, 82, 10, 5); ctx.fill();
+      ctx.fillStyle = done ? '#7dffb0' : '#ffb35c';
+      ctx.beginPath(); ctx.roundRect(1136, y - 11, 82 * clamp(val / goal, 0, 1), 10, 5); ctx.fill();
+      text(ctx, `${Math.min(val, goal)}/${goal}`, 1226, y, 13, '#cfe3f5', 'left', 700);
+    });
+    panel(ctx, 14, 668, 300, 66, 12, 'rgba(13,22,38,0.72)');
+    text(ctx, `SPECIES ${seen.size}/7`, 30, 692, 14, '#ffd98a', 'left', 900);
+    SPECIES.forEach((sp, i) => {
+      ctx.save(); ctx.translate(48 + i * 40, 714);
+      drawFishShape(ctx, sp, 36, 0.3, seen.has(sp.id) ? 1 : 0.22);
+      ctx.restore();
+      if (seen.has(sp.id)) text(ctx, '★', 48 + i * 40, 700, 12, '#ffd94d', 'center', 900);
+    });
+  }
+
   // Message line.
   if (state.messageT > 0 && state.screen === 'play') {
     panel(ctx, 340, 742, 600, 42, 12, 'rgba(13,22,38,0.78)');
@@ -75,7 +106,7 @@ function drawMeters(ctx, state) {
   if (c.phase === 'reeling') {
     const rod = gearOf(state, 'rod');
     panel(ctx, 390, 596, 500, 118, 14);
-    text(ctx, `REELING: ${c.fish.sp.name}`, 640, 626, 20, '#ffe9b8', 'center', 800);
+    text(ctx, `REELING: ${'★'.repeat(c.fish.sp.rarity)} ${c.fish.sp.name}`, 640, 626, 20, '#ffe9b8', 'center', 800);
     // Tension bar with the safe band painted in.
     const bx = 424, bw = 432, by = 640;
     ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 9); ctx.fill();
@@ -124,9 +155,21 @@ export function drawCatchCard(ctx, state) {
   const e = state.lastCatch;
   if (!e) return;
   panel(ctx, 300, 130, 680, 470, 20, 'rgba(10,20,36,0.90)');
+  const confetti = ['#ffd94d', '#7dffb0', '#6fc3ff', '#ffb7c9', '#ffb35c'];
+  for (let i = 0; i < 70; i++) {
+    const x = 330 + ((i * 137) % 620);
+    const y = 150 + ((i * 89 + Math.sin(state.time * 2 + i) * 8) % 420);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(i * 1.3 + state.time);
+    ctx.fillStyle = confetti[i % confetti.length]; ctx.globalAlpha = 0.4;
+    ctx.fillRect(-5, -2, 10, 4); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  const rarityName = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'LEGENDARY'][e.sp.rarity];
   text(ctx, '🎉 CATCH COUNTED!', 640, 186, 34, '#7dffb0', 'center', 900);
-  ctx.save(); ctx.translate(640, 292);
-  drawFishShape(ctx, e.sp, 300, Math.sin(state.time * 5) * 0.7, 1);
+  text(ctx, `— ${rarityName} · species ${speciesSeen(state)}/7 —`, 640, 216, 17,
+    e.sp.rarity >= 3 ? '#ffd94d' : '#9fc6e8', 'center', 800);
+  ctx.save(); ctx.translate(640, 310);
+  drawFishShape(ctx, e.sp, 262, Math.sin(state.time * 5) * 0.7, 1);
   ctx.restore();
   text(ctx, e.sp.name, 640, 392, 38, '#ffe9b8', 'center', 900);
   stars(ctx, e.sp.rarity, 640, 424);
