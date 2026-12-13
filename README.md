@@ -28,6 +28,10 @@ node serve.ts        # http://localhost:8080
   five hours of light from dawn to lantern night, four weathers, and
   seven original species — including the golden Dawnmother, who keeps
   dawn hours.
+- **Daily quests and a species collection** stay on screen: catch 8,
+  meet 4 species, earn 200c, with progress bars and a 7-species
+  collection strip that lights up as you meet them. Rare fish glow
+  and sparkle under the surface; hooked fish wear their rarity stars.
 - Every catch is **counted in the ledger** (L): species, size, weight,
   spot, hour, and what the day is worth. Spend it in the **tackle shop**
   (B): bait draws rarer fish and lengthens the bite window, rods widen
