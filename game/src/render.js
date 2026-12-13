@@ -138,6 +138,24 @@ function drawSky(ctx, state) {
     }
     ctx.lineTo(W, WY); ctx.closePath(); ctx.fill();
   }
+  // Birds crossing the dawn and village lanterns waking on the far shore.
+  ctx.strokeStyle = 'rgba(30,38,58,0.75)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const bx = ((i * 197 + state.time * 22) % (W + 160)) - 80;
+    const by = 118 + (i % 3) * 34 + Math.sin(state.time * 2 + i) * 5;
+    const flap = Math.sin(state.time * 7 + i * 1.7) * 5;
+    ctx.beginPath();
+    ctx.moveTo(bx - 13, by + flap); ctx.quadraticCurveTo(bx - 4, by - 6, bx, by);
+    ctx.quadraticCurveTo(bx + 4, by - 6, bx + 13, by + flap); ctx.stroke();
+  }
+  for (let i = 0; i < 16; i++) {
+    const lx = 360 + i * 56 + Math.sin(i * 8.3) * 14;
+    const ly = WY - 26 - ((i * 29) % 34);
+    const glow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 26);
+    glow.addColorStop(0, 'rgba(255,196,100,0.85)'); glow.addColorStop(1, 'rgba(255,170,70,0)');
+    ctx.fillStyle = glow; ctx.fillRect(lx - 28, ly - 28, 56, 56);
+    ctx.fillStyle = '#ffd98a'; ctx.fillRect(lx - 2.5, ly - 4, 5, 8);
+  }
   ctx.fillStyle = shade(spot.hill, -48);
   for (let i = 0; i < 46; i++) {
     const x = 300 + i * 22 + Math.sin(i * 12.9) * 7;
@@ -200,6 +218,27 @@ function drawWater(ctx, state) {
       ctx.quadraticCurveTo(x - 10 + k * 13 + Math.sin(state.time * 1.4 + i + k) * 8, VIEW.floorY - 34, x - 16 + k * 13 + Math.sin(state.time + i) * 12, VIEW.floorY - 62 - (i % 3) * 14);
       ctx.stroke();
     }
+  }
+  // Lily pads and lotus on the surface, fireflies drifting above it.
+  for (let i = 0; i < 9; i++) {
+    const x = 400 + i * 104 + Math.sin(i * 6.7 + state.time * 0.7) * 8;
+    const y = WY + 18 + (i % 3) * 15;
+    ctx.fillStyle = i % 2 ? 'rgba(63,140,84,0.9)' : 'rgba(82,166,96,0.9)';
+    ctx.beginPath(); ctx.ellipse(x, y, 30 + (i % 3) * 7, 8, 0, 0.35, 5.9); ctx.fill();
+    ctx.strokeStyle = 'rgba(220,255,220,0.35)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(x, y, 30 + (i % 3) * 7, 8, 0, 0.35, 5.9); ctx.stroke();
+    if (i % 3 === 1) {
+      ctx.fillStyle = '#ffb7c9';
+      for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.ellipse(x + k * 7, y - 8, 5, 9, k * 0.5, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(x, y - 7, 3.4, 0, 7); ctx.fill();
+    }
+  }
+  for (let i = 0; i < 22; i++) {
+    const x = 340 + ((i * 173 + Math.sin(state.time * 0.9 + i) * 26) % 900);
+    const y = WY - 26 - ((i * 47) % 90) + Math.sin(state.time * 1.7 + i * 2.1) * 9;
+    const a = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(state.time * 3 + i * 1.9));
+    ctx.fillStyle = `rgba(255,232,150,${a})`;
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill();
   }
   // Bubbles.
   ctx.fillStyle = 'rgba(220,245,255,0.5)';
@@ -358,6 +397,19 @@ export function drawScene(ctx, state) {
   const sorted = [...state.school].sort((a, b) => a.y - b.y);
   for (const f of sorted) {
     const depthDim = clamp(1 - (f.y - WY) / (H - WY) * 0.45, 0.45, 1);
+    if (f.sp.rarity >= 3 || f.mood === 'hooked') {
+      const gr = f.len * 130;
+      const glow = ctx.createRadialGradient(f.x, f.y, 4, f.x, f.y, gr);
+      glow.addColorStop(0, f.sp.rarity >= 5 ? 'rgba(255,217,77,0.5)' : 'rgba(150,220,255,0.34)');
+      glow.addColorStop(1, 'rgba(255,217,77,0)');
+      ctx.fillStyle = glow; ctx.fillRect(f.x - gr, f.y - gr, gr * 2, gr * 2);
+      ctx.fillStyle = 'rgba(255,240,180,0.95)';
+      for (let k = 0; k < 5; k++) {
+        const sx = f.x + Math.sin(state.time * 3 + k * 2.4 + f.phase) * f.len * 85;
+        const sy = f.y + Math.cos(state.time * 2.6 + k * 1.9) * f.len * 42;
+        ctx.beginPath(); ctx.arc(sx, sy, 2.4, 0, 7); ctx.fill();
+      }
+    }
     ctx.save();
     ctx.translate(f.x, f.y);
     const hooked = f.mood === 'hooked';
@@ -366,6 +418,13 @@ export function drawScene(ctx, state) {
     const wag = Math.sin(f.phase * 2.4) * (hooked ? 1.4 : 0.8);
     drawFishShape(ctx, f.sp, f.len * 175, wag, hooked ? 1 : depthDim);
     ctx.restore();
+    if (f.mood === 'hooked') {
+      ctx.strokeStyle = 'rgba(230,248,255,0.8)'; ctx.lineWidth = 2.4;
+      for (let k = 0; k < 3; k++) {
+        const rr = 26 + k * 17 + Math.sin(state.time * 6 + k) * 4;
+        ctx.beginPath(); ctx.ellipse(f.x, WY + 8, rr, rr * 0.22, 0, 0, 7); ctx.stroke();
+      }
+    }
     if (f.mood === 'curious' || f.mood === 'nibbling') {
       ctx.fillStyle = 'rgba(255,240,190,0.9)';
       ctx.font = '700 17px system-ui, sans-serif'; ctx.textAlign = 'center';
@@ -390,6 +449,30 @@ export function drawScene(ctx, state) {
     ctx.setLineDash([]);
     ctx.fillStyle = '#ffd94d';
     ctx.beginPath(); ctx.arc(ax, ay, 3.4, 0, 7); ctx.fill();
+  }
+  // Foreground frame: reed silhouettes and hanging lanterns at the edges.
+  for (const side of [0, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const x = side ? W - 8 - i * 15 : 8 + i * 15;
+      const h = 120 + ((i * 53) % 110);
+      ctx.strokeStyle = 'rgba(16,34,30,0.88)'; ctx.lineWidth = 5 - (i % 3);
+      ctx.beginPath(); ctx.moveTo(x, H);
+      ctx.quadraticCurveTo(x + (side ? -1 : 1) * 14 + Math.sin(state.time + i) * 5, H - h * 0.6,
+        x + (side ? -1 : 1) * 26 + Math.sin(state.time * 1.3 + i) * 8, H - h);
+      ctx.stroke();
+      if (i % 3 === 0) { ctx.fillStyle = 'rgba(60,42,24,0.95)'; ctx.fillRect(x + (side ? -30 : 20), H - h - 8, 8, 34); }
+    }
+  }
+  for (const lx of [70, 1210]) {
+    ctx.strokeStyle = 'rgba(20,26,38,0.9)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(lx, 124); ctx.lineTo(lx + Math.sin(state.time * 1.4 + lx) * 6, 168); ctx.stroke();
+    const hx = lx + Math.sin(state.time * 1.4 + lx) * 6;
+    const glow = ctx.createRadialGradient(hx, 196, 4, hx, 196, 86);
+    glow.addColorStop(0, 'rgba(255,190,90,0.5)'); glow.addColorStop(1, 'rgba(255,160,60,0)');
+    ctx.fillStyle = glow; ctx.fillRect(hx - 90, 106, 180, 180);
+    ctx.fillStyle = '#c94f3d'; ctx.beginPath(); ctx.ellipse(hx, 196, 24, 30, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.ellipse(hx, 196, 13, 20, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#7a2e22'; ctx.fillRect(hx - 13, 164, 26, 7); ctx.fillRect(hx - 13, 221, 26, 7);
   }
   // Particles and floaters.
   for (const p of state.particles) {
